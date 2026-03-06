@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>なもへいの適当なサイト</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --text-main: #c9d1d9;
+            --text-sub: #8b949e;
+            --accent: #58a6ff;
+            --border: #30363d;
+            --timeline-line: #21262d;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container { max-width: 800px; width: 95%; margin: 50px 0; }
+        header { text-align: center; margin-bottom: 30px; }
+        .profile-img { width: 100px; height: 100px; border-radius: 50%; border: 2px solid var(--accent); }
+
+        .tabs { display: flex; justify-content: center; border-bottom: 1px solid var(--border); margin-bottom: 20px; gap: 5px; overflow-x: auto; }
+        .tab-button { background: none; border: none; color: var(--text-sub); padding: 12px 15px; cursor: pointer; font-size: 0.95rem; transition: 0.3s; }
+        .tab-button.active { color: var(--accent); font-weight: bold; }
+        .tab-button.active::after { content: ""; position: absolute; bottom: -1px; left: 0; width: 100%; height: 2px; background-color: var(--accent); }
+
+        .tab-content { display: none; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 30px; animation: fadeIn 0.4s ease; }
+        .tab-content.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* リポジトリカードのスタイル */
+        .repo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin-top: 20px; }
+        .repo-card {
+            border: 1px solid var(--border); border-radius: 6px; padding: 15px;
+            background: var(--bg-color); transition: transform 0.2s;
+        }
+        .repo-card:hover { transform: scale(1.02); border-color: var(--accent); }
+        .repo-name { color: var(--accent); font-weight: bold; text-decoration: none; font-size: 1.1rem; }
+        .repo-desc { font-size: 0.9rem; color: var(--text-sub); margin: 8px 0; min-height: 40px; }
+        .repo-meta { font-size: 0.8rem; color: var(--text-sub); display: flex; gap: 15px; }
+
+        .loading { text-align: center; color: var(--text-sub); padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header id="user-info">
+        <img src="https://github.com/identicons/jasonlong.png" alt="Profile" class="profile-img" id="avatar">
+        <h1 id="display-name">Loading...</h1>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab-button active" onclick="openTab(event, 'about')">About</button>
+        <button class="tab-button" onclick="openTab(event, 'works')">Works (GitHub)</button>
+    </nav>
+
+    <div id="about" class="tab-content active">
+        <h2>About Me</h2>
+        <p id="bio">GitHubからプロフィールを取得中...</p>
+        <div id="stats"></div>
+    </div>
+
+    <div id="works" class="tab-content">
+        <h2>GitHub Projects</h2>
+        <div id="repo-list" class="repo-grid">
+            <div class="loading">Fetching repositories...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ★ ここを自分のGitHubユーザー名に変更してください
+    const GITHUB_USERNAME = "penti-nameko";
+
+    async function fetchGitHubData() {
+        try {
+            // プロフィール情報の取得
+            const userRes = await fetch(`https://api.github.com/users/${GITHUB_USERNAME}`);
+            const user = await userRes.json();
+            
+            document.getElementById('display-name').textContent = user.name || user.login;
+            document.getElementById('avatar').src = user.avatar_url;
+            document.getElementById('bio').textContent = user.bio || "No bio available.";
+            document.getElementById('stats').innerHTML = `
+                <img src="https://github-readme-stats.vercel.app/api?username=${GITHUB_USERNAME}&show_icons=true&theme=dark" style="max-width:100%; margin-top:20px;">
+            `;
+
+            // リポジトリ一覧の取得
+            const repoRes = await fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=updated&per_page=6`);
+            const repos = await repoRes.json();
+            
+            const repoList = document.getElementById('repo-list');
+            repoList.innerHTML = ''; // ローディング表示を消去
+
+            repos.filter(repo => !repo.fork).forEach(repo => {
+                const card = document.createElement('div');
+                card.className = 'repo-card';
+                card.innerHTML = `
+                    <a href="${repo.html_url}" target="_blank" class="repo-name">📦 ${repo.name}</a>
+                    <p class="repo-desc">${repo.description || "No description provided."}</p>
+                    <div class="repo-meta">
+                        <span>🌟 ${repo.stargazers_count}</span>
+                        <span>🍴 ${repo.forks_count}</span>
+                        <span>🔹 ${repo.language || 'Plain'}</span>
+                    </div>
+                `;
+                repoList.appendChild(card);
+            });
+        } catch (error) {
+            console.error("Error fetching GitHub data:", error);
+            document.getElementById('repo-list').innerHTML = "Failed to load projects.";
+        }
+    }
+
+    function openTab(evt, tabName) {
+        const tabContents = document.getElementsByClassName("tab-content");
+        for (let i = 0; i < tabContents.length; i++) tabContents[i].classList.remove("active");
+        const tabButtons = document.getElementsByClassName("tab-button");
+        for (let i = 0; i < tabButtons.length; i++) tabButtons[i].classList.remove("active");
+        document.getElementById(tabName).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    // 初期実行
+    fetchGitHubData();
+</script>
+
+</body>
+</html>
