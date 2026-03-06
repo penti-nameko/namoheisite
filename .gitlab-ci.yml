@@ -1,0 +1,23 @@
+stages:
+  - deploy
+
+update-nginx-config:
+  stage: deploy
+  image: 
+    name: bitnami/kubectl:latest
+    entrypoint: [""]
+  script:
+    # 1. ラベルを使って対象の Pod 名を取得（名前が vv29v などに変わっても対応可能）
+    - TARGET_POD=$(kubectl get pod -l app=nginx-dualstack -o jsonpath="{.items[0].metadata.name}")
+    - echo "Target Pod is $TARGET_POD"
+    
+    # 2. リポジトリ内のファイルを Pod へコピー
+    - kubectl cp default.conf ${TARGET_POD}:/etc/nginx/conf.d/default.conf
+    
+    # 3. Nginx をリロードして設定を反映させる
+    - kubectl exec ${TARGET_POD} -- nginx -s reload
+    - echo "Nginx configuration updated and reloaded."
+  
+  # 特定のブランチ（mainなど）に push された時だけ動かす設定
+  only:
+    - main
